@@ -1,0 +1,16 @@
+name: unpinned
+channels:
+  - conda-forge
+dependencies:
+  - python
+  - numpy
+  - scipy>=1.9.0
+  - pandas<=1.5.3
+  - matplotlib!=3.6.0
+  - torch~=2.0
+  - numpy=1.26.*
+  - openssl=3.*
+  - pip:
+    - tensorflow>=2.10
+    - pillow==9.2.*
+    - "scikit-learn==1.2.0,!=1.2.1"
