@@ -1,0 +1,16 @@
+name: webapp
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11
+  - setuptools=58.0.0
+  - pip:
+    - django==3.2.0
+    - werkzeug==2.0.0
+    - celery[redis]==5.2.7
+    - cryptography==38.0.0; python_version>="3.8"
+    - jinja2===2.11.2
+    - -r extra-requirements.txt
+    - --index-url https://pypi.org/simple
+    - torch @ https://download.pytorch.org/whl/cpu/torch-2.0.0.whl
+    - git+https://github.com/huggingface/transformers.git
