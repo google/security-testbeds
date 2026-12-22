@@ -1,0 +1,199 @@
+x-dify-api-env: &dify-api-env
+  MODE: api
+  DEPLOY_ENV: PRODUCTION
+  DEPLOYMENT_EDITION: COMMUNITY
+  LOG_LEVEL: INFO
+  SECRET_KEY: "dify-testbed-only-secret-key-change-me-0123456789abcdef"
+  MIGRATION_ENABLED: "true"
+  SERVER_WORKER_AMOUNT: "1"
+  SERVER_WORKER_CLASS: gevent
+  GUNICORN_TIMEOUT: "360"
+  DB_USERNAME: postgres
+  DB_PASSWORD: difyai123456
+  DB_HOST: db
+  DB_PORT: "5432"
+  REDIS_HOST: redis
+  REDIS_PORT: "6379"
+  REDIS_PASSWORD: difyai123456
+  REDIS_KEEPALIVE: "true"
+  STORAGE_TYPE: opendal
+  OPENDAL_SCHEME: fs
+  OPENDAL_FS_ROOT: storage
+  CHECK_UPDATE_URL: ""
+  CONSOLE_API_URL: ""
+  CONSOLE_WEB_URL: ""
+  SERVICE_API_URL: ""
+  APP_API_URL: ""
+  APP_WEB_URL: ""
+  CONSOLE_CORS_ALLOW_ORIGINS: "*"
+  RESPECT_XFORWARD_HEADERS_ENABLED: "true"
+  DIFY_AGENT_API_TOKEN: "dify-testbed-agent-token"
+  AGENT_BACKEND_API_TOKEN: "dify-testbed-agent-token"
+
+x-dify-web-env: &dify-web-env
+  CONSOLE_API_URL: ""
+  CONSOLE_WEB_URL: ""
+  SERVICE_API_URL: ""
+  APP_API_URL: ""
+  APP_WEB_URL: ""
+  NEXT_TELEMETRY_DISABLED: "1"
+
+services:
+  db:
+    image: docker.io/library/postgres:15-alpine
+    container_name: dify-testbed-db
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: difyai123456
+      POSTGRES_DB: dify_vuln
+    volumes:
+      - dify_testbed_pgdata:/var/lib/postgresql/data
+      - ./init-db.sql:/docker-entrypoint-initdb.d/init-db.sql:ro
+    restart: unless-stopped
+
+  redis:
+    image: docker.io/library/redis:6-alpine
+    container_name: dify-testbed-redis
+    command: ["redis-server", "--requirepass", "difyai123456"]
+    restart: unless-stopped
+
+  # 1. Vulnerable: uninitialized, INIT_PASSWORD unset (port 18080)
+  api-vuln:
+    image: docker.io/langgenius/dify-api:1.21.0
+    container_name: dify-testbed-api-vuln
+    environment:
+      <<: *dify-api-env
+      DB_DATABASE: dify_vuln
+      REDIS_DB: "0"
+      CELERY_BROKER_URL: "redis://:difyai123456@redis:6379/1"
+      INIT_PASSWORD: ""
+    depends_on:
+      db:
+        condition: service_started
+      redis:
+        condition: service_started
+    restart: unless-stopped
+
+  web-vuln:
+    image: docker.io/langgenius/dify-web:1.21.0
+    container_name: dify-testbed-web-vuln
+    environment:
+      <<: *dify-web-env
+      SERVER_CONSOLE_API_URL: "http://api-vuln:5001"
+    depends_on:
+      api-vuln:
+        condition: service_started
+    restart: unless-stopped
+
+  nginx-vuln:
+    image: docker.io/library/nginx:1.27-alpine
+    container_name: dify-testbed-nginx-vuln
+    environment:
+      API_UPSTREAM: api-vuln
+      WEB_UPSTREAM: web-vuln
+      NGINX_ENVSUBST_FILTER: "^(API_UPSTREAM|WEB_UPSTREAM)$$"
+    volumes:
+      - ./nginx.conf.template:/etc/nginx/templates/default.conf.template:ro
+    ports:
+      - "18080:80"
+    depends_on:
+      api-vuln:
+        condition: service_started
+      web-vuln:
+        condition: service_started
+    restart: unless-stopped
+
+  # 2. Safe (initialized): complete setup via POST /console/api/setup (port 18081)
+  api-initialized:
+    image: docker.io/langgenius/dify-api:1.21.0
+    container_name: dify-testbed-api-initialized
+    environment:
+      <<: *dify-api-env
+      DB_DATABASE: dify_initialized
+      REDIS_DB: "2"
+      CELERY_BROKER_URL: "redis://:difyai123456@redis:6379/3"
+      INIT_PASSWORD: ""
+    depends_on:
+      db:
+        condition: service_started
+      redis:
+        condition: service_started
+    restart: unless-stopped
+
+  web-initialized:
+    image: docker.io/langgenius/dify-web:1.21.0
+    container_name: dify-testbed-web-initialized
+    environment:
+      <<: *dify-web-env
+      SERVER_CONSOLE_API_URL: "http://api-initialized:5001"
+    depends_on:
+      api-initialized:
+        condition: service_started
+    restart: unless-stopped
+
+  nginx-initialized:
+    image: docker.io/library/nginx:1.27-alpine
+    container_name: dify-testbed-nginx-initialized
+    environment:
+      API_UPSTREAM: api-initialized
+      WEB_UPSTREAM: web-initialized
+      NGINX_ENVSUBST_FILTER: "^(API_UPSTREAM|WEB_UPSTREAM)$$"
+    volumes:
+      - ./nginx.conf.template:/etc/nginx/templates/default.conf.template:ro
+    ports:
+      - "18081:80"
+    depends_on:
+      api-initialized:
+        condition: service_started
+      web-initialized:
+        condition: service_started
+    restart: unless-stopped
+
+  # 3. Safe (INIT_PASSWORD-protected): uninitialized, INIT_PASSWORD set (port 18082)
+  api-guarded:
+    image: docker.io/langgenius/dify-api:1.21.0
+    container_name: dify-testbed-api-guarded
+    environment:
+      <<: *dify-api-env
+      DB_DATABASE: dify_guarded
+      REDIS_DB: "4"
+      CELERY_BROKER_URL: "redis://:difyai123456@redis:6379/5"
+      INIT_PASSWORD: "LabInitPass123!"
+    depends_on:
+      db:
+        condition: service_started
+      redis:
+        condition: service_started
+    restart: unless-stopped
+
+  web-guarded:
+    image: docker.io/langgenius/dify-web:1.21.0
+    container_name: dify-testbed-web-guarded
+    environment:
+      <<: *dify-web-env
+      SERVER_CONSOLE_API_URL: "http://api-guarded:5001"
+    depends_on:
+      api-guarded:
+        condition: service_started
+    restart: unless-stopped
+
+  nginx-guarded:
+    image: docker.io/library/nginx:1.27-alpine
+    container_name: dify-testbed-nginx-guarded
+    environment:
+      API_UPSTREAM: api-guarded
+      WEB_UPSTREAM: web-guarded
+      NGINX_ENVSUBST_FILTER: "^(API_UPSTREAM|WEB_UPSTREAM)$$"
+    volumes:
+      - ./nginx.conf.template:/etc/nginx/templates/default.conf.template:ro
+    ports:
+      - "18082:80"
+    depends_on:
+      api-guarded:
+        condition: service_started
+      web-guarded:
+        condition: service_started
+    restart: unless-stopped
+
+volumes:
+  dify_testbed_pgdata:
