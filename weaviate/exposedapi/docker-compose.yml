@@ -1,0 +1,74 @@
+services:
+  # 1. Vulnerable: anonymous access enabled without restricting authorization (port 18090)
+  weaviate-vuln:
+    image: cr.weaviate.io/semitechnologies/weaviate:1.41.3
+    container_name: weaviate-testbed-vuln
+    command:
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8080"
+      - --scheme
+      - http
+    ports:
+      - "18090:8080"
+    environment:
+      QUERY_DEFAULTS_LIMIT: "25"
+      AUTHENTICATION_ANONYMOUS_ACCESS_ENABLED: "true"
+      PERSISTENCE_DATA_PATH: "/var/lib/weaviate"
+      DEFAULT_VECTORIZER_MODULE: "none"
+      CLUSTER_HOSTNAME: "weaviate-vuln"
+      DISABLE_TELEMETRY: "true"
+    restart: unless-stopped
+
+  # 2. Safe (API key enforced): anonymous access disabled, API key auth required (port 18091)
+  weaviate-secured:
+    image: cr.weaviate.io/semitechnologies/weaviate:1.41.3
+    container_name: weaviate-testbed-secured
+    command:
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8080"
+      - --scheme
+      - http
+    ports:
+      - "18091:8080"
+    environment:
+      QUERY_DEFAULTS_LIMIT: "25"
+      AUTHENTICATION_ANONYMOUS_ACCESS_ENABLED: "false"
+      AUTHENTICATION_APIKEY_ENABLED: "true"
+      AUTHENTICATION_APIKEY_ALLOWED_KEYS: "weaviate-testbed-secret-api-key"
+      AUTHENTICATION_APIKEY_USERS: "admin-user"
+      PERSISTENCE_DATA_PATH: "/var/lib/weaviate"
+      DEFAULT_VECTORIZER_MODULE: "none"
+      CLUSTER_HOSTNAME: "weaviate-secured"
+      DISABLE_TELEMETRY: "true"
+    restart: unless-stopped
+
+  # 3. Safe (admin-list restricted): anonymous access enabled, but authorization denies anonymous (port 18092)
+  weaviate-adminlist-denied:
+    image: cr.weaviate.io/semitechnologies/weaviate:1.41.3
+    container_name: weaviate-testbed-adminlist-denied
+    command:
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8080"
+      - --scheme
+      - http
+    ports:
+      - "18092:8080"
+    environment:
+      QUERY_DEFAULTS_LIMIT: "25"
+      AUTHENTICATION_ANONYMOUS_ACCESS_ENABLED: "true"
+      AUTHENTICATION_APIKEY_ENABLED: "true"
+      AUTHENTICATION_APIKEY_ALLOWED_KEYS: "weaviate-testbed-secret-api-key"
+      AUTHENTICATION_APIKEY_USERS: "admin-user"
+      AUTHORIZATION_ADMINLIST_ENABLED: "true"
+      AUTHORIZATION_ADMINLIST_USERS: "admin-user"
+      PERSISTENCE_DATA_PATH: "/var/lib/weaviate"
+      DEFAULT_VECTORIZER_MODULE: "none"
+      CLUSTER_HOSTNAME: "weaviate-adminlist-denied"
+      DISABLE_TELEMETRY: "true"
+    restart: unless-stopped
