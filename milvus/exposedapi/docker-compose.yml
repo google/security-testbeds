@@ -1,0 +1,70 @@
+services:
+  # 1. Vulnerable to Milvus_ExposedApi (safe for Milvus_DefaultCredentials):
+  #    authorizationEnabled=false (out-of-the-box default)
+  #    REST v2 + gRPC: 19530 | Metrics/Health: 19091
+  milvus-unauth:
+    image: milvusdb/milvus:v2.6.28
+    container_name: milvus-testbed-unauth
+    command: ["milvus", "run", "standalone"]
+    security_opt:
+      - seccomp:unconfined
+    environment:
+      ETCD_USE_EMBED: "true"
+      ETCD_DATA_DIR: "/var/lib/milvus/etcd"
+      ETCD_CONFIG_PATH: "/milvus/configs/embedEtcd.yaml"
+      COMMON_STORAGETYPE: "local"
+      DEPLOY_MODE: "STANDALONE"
+      COMMON_SECURITY_AUTHORIZATIONENABLED: "false"
+    volumes:
+      - ./embedEtcd.yaml:/milvus/configs/embedEtcd.yaml:ro
+    ports:
+      - "19530:19530"
+      - "19091:9091"
+    restart: unless-stopped
+
+  # 2. Vulnerable to Milvus_DefaultCredentials (safe for Milvus_ExposedApi):
+  #    authorizationEnabled=true with unchanged default root:Milvus credential
+  #    REST v2 + gRPC: 19531 | Metrics/Health: 19092
+  milvus-default-creds:
+    image: milvusdb/milvus:v2.6.28
+    container_name: milvus-testbed-default-creds
+    command: ["milvus", "run", "standalone"]
+    security_opt:
+      - seccomp:unconfined
+    environment:
+      ETCD_USE_EMBED: "true"
+      ETCD_DATA_DIR: "/var/lib/milvus/etcd"
+      ETCD_CONFIG_PATH: "/milvus/configs/embedEtcd.yaml"
+      COMMON_STORAGETYPE: "local"
+      DEPLOY_MODE: "STANDALONE"
+      COMMON_SECURITY_AUTHORIZATIONENABLED: "true"
+    volumes:
+      - ./embedEtcd.yaml:/milvus/configs/embedEtcd.yaml:ro
+    ports:
+      - "19531:19530"
+      - "19092:9091"
+    restart: unless-stopped
+
+  # 3. Safe / Hardened (not detected by either plugin):
+  #    authorizationEnabled=true with rotated non-default root password
+  #    REST v2 + gRPC: 19532 | Metrics/Health: 19093
+  milvus-hardened:
+    image: milvusdb/milvus:v2.6.28
+    container_name: milvus-testbed-hardened
+    command: ["milvus", "run", "standalone"]
+    security_opt:
+      - seccomp:unconfined
+    environment:
+      ETCD_USE_EMBED: "true"
+      ETCD_DATA_DIR: "/var/lib/milvus/etcd"
+      ETCD_CONFIG_PATH: "/milvus/configs/embedEtcd.yaml"
+      COMMON_STORAGETYPE: "local"
+      DEPLOY_MODE: "STANDALONE"
+      COMMON_SECURITY_AUTHORIZATIONENABLED: "true"
+      COMMON_SECURITY_DEFAULTROOTPASSWORD: "MilvusLabStrongPassword!2026"
+    volumes:
+      - ./embedEtcd.yaml:/milvus/configs/embedEtcd.yaml:ro
+    ports:
+      - "19532:19530"
+      - "19093:9091"
+    restart: unless-stopped
