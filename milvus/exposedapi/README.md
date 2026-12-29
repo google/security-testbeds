@@ -15,7 +15,8 @@ Self-hosted Milvus instances ship with `common.security.authorizationEnabled: fa
   * `19532` / `19093` (`milvus-hardened`): `authorizationEnabled=true`, rotated password `MilvusLabStrongPassword!2026` *(NOT detected by either plugin)*
 * **Detector Design Notes:**
   * Port `19530` multiplexes gRPC and HTTP REST v2 via `cmux` (`GET /` returns `404 page not found`), while port `9091` serves `/healthz` and metrics (`POST /v2/vectordb/collections/list` returns `404` on `9091`).
-  * `Milvus_ExposedApi` fingerprints via read-only `POST /v2/vectordb/databases/list` (`"code":0` and built-in `"default"` database) and confirms unauthenticated collection listing via `POST /v2/vectordb/collections/list` (`"code":0`, `"data":[`).
+  * `Milvus_ExposedApi` fingerprints via read-only `POST /v2/vectordb/roles/list` (available since `v2.4.0`, asserting built-in `"admin"` and `"public"` roles; `/v2/vectordb/databases/list` was only added in `v2.4.18`) and confirms unauthenticated collection listing via `POST /v2/vectordb/collections/list` (`"data":[`).
+  * Both plugins accept JSON `"code":0` (`v2.4.3+`) and `"code":200` (`v2.4.0`–`v2.4.2` `wrapperReturnList`), paired with `"data":[` so error code `200` (`ErrPartitionNotFound`, which returns `"message"` without `"data"`) cannot match.
   * `Milvus_DefaultCredentials` gates on unauthenticated `POST /v2/vectordb/collections/list` returning Milvus's auth error (`application/json`, `"code":1800`, `"user hasn't authenticated"`; HTTP status is left unconstrained to handle both `401` on `v2.5+`/`v2.6+` and `200`-wrapped `code:1800` on older `v2.4.x` gateways) before issuing a single bounded read-only request with `Authorization: Bearer root:Milvus`.
   * `X-Milvus-Trace-Id` (added in `v2.6.x`) is intentionally not required so `v2.4.x` and `v2.5.x` remain supported.
 
@@ -35,11 +36,11 @@ curl -i -sS http://127.0.0.1:19091/healthz
 
 #### Tsunami Detector Validation Curls (Read-Only)
 
-1. **Fingerprint (`POST /v2/vectordb/databases/list`)**:
+1. **Fingerprint (`POST /v2/vectordb/roles/list`)**:
    ```sh
-   curl -i -sS -X POST http://127.0.0.1:19530/v2/vectordb/databases/list \
+   curl -i -sS -X POST http://127.0.0.1:19530/v2/vectordb/roles/list \
      -H "Content-Type: application/json" -d '{}'
-   # -> HTTP/1.1 200 OK | {"code":0,"data":["default"]}
+   # -> HTTP/1.1 200 OK | {"code":0,"data":["admin","public"]}
    ```
 2. **Unauthenticated Collection Listing (`POST /v2/vectordb/collections/list`)**:
    ```sh
