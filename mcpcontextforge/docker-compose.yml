@@ -1,0 +1,26 @@
+services:
+  sandbox-vulnerable:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        VERSION: v1.0.1
+    container_name: cve-2026-53710-vulnerable
+    ports:
+      - "8080:8080"
+    command: ["python", "src/python_sandbox_server/server_fastmcp.py", "--transport", "http", "--host", "0.0.0.0", "--port", "8080"]
+    restart: unless-stopped
+
+  sandbox-patched:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        VERSION: v1.0.2
+    container_name: cve-2026-53710-patched
+    ports:
+      - "8081:8080"
+    command: ["python", "src/python_sandbox_server/server_fastmcp.py", "--transport", "http", "--host", "0.0.0.0", "--port", "8080"]
+    environment:
+      - SANDBOX_API_TOKEN=this_is_a_dummy_token_for_testing_purposes_only_32_chars_long
+    restart: unless-stopped
