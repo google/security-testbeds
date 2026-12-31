@@ -1,0 +1,22 @@
+
+services:
+  qdrant-vulnerable:
+    image: qdrant/qdrant:v1.9.0
+    container_name: qdrant-vulnerable
+    ports:
+      - "6333:6333"
+      - "6334:6334"
+    environment:
+      - QDRANT__SERVICE__HTTP_PORT=6333
+    restart: unless-stopped
+
+  qdrant-patched:
+    image: qdrant/qdrant:v1.9.0
+    container_name: qdrant-patched
+    ports:
+      - "6335:6333"
+      - "6336:6334"
+    environment:
+      - QDRANT__SERVICE__HTTP_PORT=6333
+      - QDRANT__SERVICE__API_KEY=my-secure-api-key
+    restart: unless-stopped
